@@ -70,7 +70,7 @@ const enableZoom = (element: HTMLElement, options: ZoomOptions) => {
     }
 
     element.appendChild(interaction);
-    dispose.push(() => element.removeChild(interaction));
+    dispose.push(() => interaction.remove());
 
     return () => dispose.forEach((action) => action());
 };
@@ -105,6 +105,13 @@ function setZoomEnabled(element: HTMLElement, value: string) {
     set(element.dataset, 'enabled', value);
 }
 
+const lifetimes = new WeakMap<HTMLElement, AbortSignal>();
+let active: {element: HTMLElement; reset: () => void} | undefined;
+
+export function resetZoom(element: Element) {
+    if (active?.element === element) active.reset();
+}
+
 export function zoomBehavior(event: Event) {
     const element = getZoomable(event.target as HTMLElement);
     const svg = getZoomableSvg(event.target as HTMLElement);
@@ -113,20 +120,32 @@ export function zoomBehavior(event: Event) {
         return;
     }
 
+    const lifetime = lifetimes.get(element);
+    if (lifetime?.aborted) return;
+
+    active?.reset();
     setZoomEnabled(element, '1');
 
     const options = getZoomOptions(element);
     const disableZoom = enableZoom(element, options);
-    const onOuterClick = (event: Event) => {
-        const target = event.target as HTMLElement;
-        if (!getActiveSvg(target) && !getActiveInteraction(target)) {
-            disableZoom();
-            setZoomEnabled(element, '0');
-            document.removeEventListener('mousedown', onOuterClick, true);
-        }
+    const listeners = new AbortController();
+    const reset = () => {
+        listeners.abort();
+        disableZoom();
+        setZoomEnabled(element, '0');
+        active = undefined;
     };
 
-    document.addEventListener('mousedown', onOuterClick, true);
+    active = {element, reset};
+    lifetime?.addEventListener('abort', reset, {once: true, signal: listeners.signal});
+    document.addEventListener(
+        'mousedown',
+        (event) => {
+            const target = event.target as HTMLElement;
+            if (!getActiveSvg(target) && !getActiveInteraction(target)) reset();
+        },
+        {capture: true, signal: listeners.signal},
+    );
 }
 
 function getZoomOptions(element: HTMLElement): ZoomOptions {
@@ -139,7 +158,14 @@ function getZoomOptions(element: HTMLElement): ZoomOptions {
 }
 
 let styleInjected = false;
-export function bindZoomOptions(element: HTMLElement, options: Partial<ZoomOptions> | boolean) {
+export function bindZoomOptions(
+    element: HTMLElement,
+    options: Partial<ZoomOptions> | boolean,
+    lifetime?: AbortSignal,
+) {
+    if (lifetime) lifetimes.set(element, lifetime);
+    else lifetimes.delete(element);
+
     const _options: ZoomOptions = Object.assign(
         {
             maximumScale: 5,

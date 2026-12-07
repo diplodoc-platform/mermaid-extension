@@ -127,6 +127,7 @@ export const attachKeyboard = ($svg: SVGSelection, $inner: GSelection, zoom: Zoo
     document.addEventListener('keyup', handleKeyup);
 
     return () => {
+        for (const action of Object.values(keys)) ts.delete(action);
         document.removeEventListener('keydown', handleKeydown);
         document.removeEventListener('keyup', handleKeyup);
     };
@@ -192,7 +193,7 @@ export const attachMenu = (
 
     return () => {
         resetTransition();
-        container.removeChild(menu);
+        menu.remove();
         menu.removeEventListener('mousedown', handleControlClick);
     };
 };

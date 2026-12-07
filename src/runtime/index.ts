@@ -5,7 +5,7 @@ import elkLayouts from '@mermaid-js/layout-elk';
 import mermaid from 'mermaid';
 import dedent from 'ts-dedent';
 
-import {bindZoomOptions, zoomBehavior} from './zoom';
+import {bindZoomOptions, resetZoom, zoomBehavior} from './zoom';
 
 const DEFAULT_MERMAID_CONFIG: MermaidConfig = {
     startOnLoad: false,
@@ -44,13 +44,16 @@ async function next(): Promise<void> {
     const callback = queue.shift();
     if (callback) {
         await callback({
-            run: async ({querySelector = '.mermaid', nodes, nonce} = {}) => {
+            run: async ({querySelector = '.mermaid', nodes, nonce, signal} = {}) => {
                 const nodesList: Element[] = Array.from(
                     nodes || document.querySelectorAll(querySelector),
                 );
                 const {zoom = false} = mermaid.mermaidAPI.getConfig() as InitConfig;
 
                 for (const element of nodesList) {
+                    if (signal?.aborted) return;
+
+                    resetZoom(element);
                     const id = `mermaid-${Date.now()}`;
                     const content = decodeURIComponent(element.getAttribute('data-content') || '');
                     let dedentedContent = dedent(content);
@@ -70,6 +73,8 @@ async function next(): Promise<void> {
                         continue;
                     }
 
+                    if (signal?.aborted) return;
+
                     let svgWithNonce = svg;
                     if (nonce) {
                         svgWithNonce = svgWithNonce.replace(/<style>/g, `<style nonce="${nonce}">`);
@@ -80,7 +85,7 @@ async function next(): Promise<void> {
                         bindFunctions(element);
                     }
 
-                    bindZoomOptions(element as HTMLElement, zoom);
+                    bindZoomOptions(element as HTMLElement, zoom, signal);
                 }
             },
             initialize: (config) => {

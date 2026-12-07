@@ -48,10 +48,11 @@ export function MermaidRuntime(props: InitConfig & RunOptions & RuntimeOptions) 
         'querySelector',
         'nodes',
         'nonce',
+        'signal',
         'onError',
         'layoutLoaders',
     ]);
-    const options = pick(props as Hash, ['querySelector', 'nodes', 'nonce']);
+    const options = pick(props as Hash, ['querySelector', 'nodes', 'nonce', 'signal']);
 
     useEffect(() => {
         renderMermaid(config, options as Hash, props.layoutLoaders).catch(

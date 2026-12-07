@@ -96,6 +96,10 @@ window.mermaidJsonp.push((mermaid) => {
 });
 ```
 
+Pass an optional `AbortSignal` to `run({nodes, signal})` when the host owns a page or
+component lifetime. Aborting stops pending diagrams and releases the active diagram's
+keyboard and pointer controls. A subsequent run can reuse the same elements with a new signal.
+
 ### Custom initialize options
 
 Exposed `mermaid.initialize` method has extra configuration options:

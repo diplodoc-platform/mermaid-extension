@@ -26,6 +26,7 @@ vi.mock('@mermaid-js/layout-elk', () => ({
 
 vi.mock('../src/runtime/zoom', () => ({
     bindZoomOptions: vi.fn(),
+    resetZoom: vi.fn(),
     zoomBehavior: vi.fn(),
 }));
 
@@ -99,5 +100,22 @@ describe('Mermaid extension – runtime run()', () => {
         const svg = second?.querySelector('svg');
         expect(svg).toBeTruthy();
         expect(svg?.children.length).toBeGreaterThan(0);
+    });
+
+    it('does not inject stale SVG or start subsequent diagrams after a render is aborted', async () => {
+        const first = document.createElement('div');
+        const second = document.createElement('div');
+        const controller = new AbortController();
+        const deferred = Promise.withResolvers<{svg: string}>();
+        mockRender.mockReturnValueOnce(deferred.promise);
+        const running = api.run({nodes: [first, second], signal: controller.signal});
+
+        controller.abort();
+        deferred.resolve({svg: '<svg />'});
+        await running;
+
+        expect(first.innerHTML).toBe('');
+        expect(second.innerHTML).toBe('');
+        expect(mockRender).toHaveBeenCalledTimes(1);
     });
 });
