@@ -98,7 +98,9 @@ window.mermaidJsonp.push((mermaid) => {
 
 Pass an optional `AbortSignal` to `run({nodes, signal})` when the host owns a page or
 component lifetime. Aborting stops pending diagrams and releases the active diagram's
-keyboard and pointer controls. A subsequent run can reuse the same elements with a new signal.
+keyboard and pointer controls. An in-flight Mermaid render can finish, but an aborted run
+discards its result without rejecting. A subsequent run can reuse the same elements with a new
+signal.
 
 ### Custom initialize options
 
@@ -134,7 +136,8 @@ Configuration:
 
 ## React hook and component for smart control of Mermaid
 
-Simplifies Mermaid control with react
+`MermaidRuntime` aborts its previous run when the effect restarts or the component unmounts.
+It also honors the optional `signal` supplied by the caller.
 
 ```tsx
 import React from 'react';
