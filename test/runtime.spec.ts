@@ -1,19 +1,22 @@
 // @vitest-environment jsdom
 
 import type {LayoutLoaderDefinition} from 'mermaid';
-import type {ExposedAPI} from '../src/types';
+import type {ExposedAPI, InitConfig} from '../src/types';
 
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {bindZoomOptions, resetZoom, zoomBehavior} from '../src/runtime/zoom';
 
 const mockRender = vi.fn();
 const mockRegisterLayoutLoaders = vi.fn();
 const elkLayoutsMock = {__elkMock: true};
+const config: InitConfig = {zoom: false};
 
 vi.mock('mermaid', () => ({
     default: {
         initialize: vi.fn(),
         mermaidAPI: {
-            getConfig: () => ({zoom: false}),
+            getConfig: () => config,
         },
         render: mockRender,
         registerLayoutLoaders: mockRegisterLayoutLoaders,
@@ -22,12 +25,6 @@ vi.mock('mermaid', () => ({
 
 vi.mock('@mermaid-js/layout-elk', () => ({
     default: elkLayoutsMock,
-}));
-
-vi.mock('../src/runtime/zoom', () => ({
-    bindZoomOptions: vi.fn(),
-    resetZoom: vi.fn(),
-    zoomBehavior: vi.fn(),
 }));
 
 const content =
@@ -52,6 +49,7 @@ describe('Mermaid extension – runtime run()', () => {
 
     beforeEach(() => {
         document.body.innerHTML = '';
+        config.zoom = false;
         mockRender.mockReset();
         mockRegisterLayoutLoaders.mockReset();
     });
@@ -100,6 +98,42 @@ describe('Mermaid extension – runtime run()', () => {
         const svg = second?.querySelector('svg');
         expect(svg).toBeTruthy();
         expect(svg?.children.length).toBeGreaterThan(0);
+    });
+
+    it('releases zoom activated on the old SVG while a render is pending', async () => {
+        const node = document.createElement('div');
+        node.innerHTML = '<svg id="old" viewBox="0 0 160 80"></svg>';
+        document.body.appendChild(node);
+        const zoom = {bindKeys: true, showMenu: true, inlineStyle: false};
+        config.zoom = zoom;
+        bindZoomOptions(node, zoom);
+
+        const deferred = Promise.withResolvers<{svg: string}>();
+        mockRender.mockReturnValueOnce(deferred.promise);
+        const running = api.run({nodes: [node]});
+        const oldSvg = node.querySelector('#old');
+        if (!oldSvg) throw new Error('Missing fixture SVG');
+        oldSvg.addEventListener('click', zoomBehavior, {once: true});
+        oldSvg.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        expect(node.dataset.mermaidZoomEnabled).toBe('1');
+
+        try {
+            deferred.resolve({svg: '<svg id="new" viewBox="0 0 160 80"></svg>'});
+            await running;
+
+            expect(node.contains(oldSvg)).toBe(false);
+            expect(node.dataset.mermaidZoomEnabled).toBe('0');
+            const key = new KeyboardEvent('keydown', {code: 'KeyE', cancelable: true});
+            expect(document.dispatchEvent(key)).toBe(true);
+
+            const newSvg = node.querySelector('#new');
+            if (!newSvg) throw new Error('Missing replacement SVG');
+            newSvg.addEventListener('click', zoomBehavior, {once: true});
+            newSvg.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            expect(node.dataset.mermaidZoomEnabled).toBe('1');
+        } finally {
+            resetZoom(node);
+        }
     });
 
     it('does not inject stale SVG or start subsequent diagrams after a render is aborted', async () => {

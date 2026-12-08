@@ -79,6 +79,8 @@ async function next(): Promise<void> {
                     if (nonce) {
                         svgWithNonce = svgWithNonce.replace(/<style>/g, `<style nonce="${nonce}">`);
                     }
+                    // A diagram can be activated again while the render is queued.
+                    resetZoom(element);
                     element.innerHTML = svgWithNonce;
 
                     if (bindFunctions) {
