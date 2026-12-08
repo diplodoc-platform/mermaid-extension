@@ -88,11 +88,24 @@ describe('Mermaid extension – runtime run()', () => {
             <div class="mermaid" id="second" data-content="${content}"></div>
         `;
 
-        mockRender.mockRejectedValueOnce(new Error('Parse error')).mockResolvedValueOnce({
-            svg: '<svg xmlns="http://www.w3.org/2000/svg"><g><rect /></g></svg>',
-        });
+        const first = document.getElementById('first');
+        if (!first) throw new Error('Missing fixture diagram');
+        first.innerHTML = '<svg id="old"></svg>';
+        const previous = first.querySelector('svg');
+        mockRender
+            .mockImplementationOnce(async (_id: string, _text: string, container: Element) => {
+                container.innerHTML = '<div>Temporary diagram</div>';
+                throw new Error('Parse error');
+            })
+            .mockResolvedValueOnce({
+                svg: '<svg xmlns="http://www.w3.org/2000/svg"><g><rect /></g></svg>',
+            });
 
         await api.run();
+
+        const renderContainer = mockRender.mock.calls[0][2] as Element;
+        expect(first.querySelector('svg')).toBe(previous);
+        expect(renderContainer.isConnected).toBe(false);
 
         const second = document.getElementById('second');
         const svg = second?.querySelector('svg');
@@ -133,6 +146,45 @@ describe('Mermaid extension – runtime run()', () => {
             expect(node.dataset.mermaidZoomEnabled).toBe('1');
         } finally {
             resetZoom(node);
+        }
+    });
+
+    it('keeps the previous diagram if a replacement render is aborted', async () => {
+        const node = document.createElement('div');
+        document.body.appendChild(node);
+        mockRender.mockResolvedValueOnce({svg: '<svg id="previous"></svg>'});
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(123);
+        const controller = new AbortController();
+        const deferred = Promise.withResolvers<{svg: string}>();
+
+        try {
+            await api.run({nodes: [node]});
+            const previous = node.querySelector('svg');
+            expect(previous).not.toBeNull();
+
+            mockRender.mockImplementationOnce((_id: string, _text: string, container: Element) => {
+                // Mermaid clears the supplied element before starting its asynchronous render.
+                container.innerHTML = '<div>Temporary diagram</div>';
+                return deferred.promise;
+            });
+
+            const running = api.run({nodes: [node], signal: controller.signal});
+            const renderContainer = mockRender.mock.calls[1][2] as Element;
+
+            try {
+                expect(node.querySelector('svg')).toBe(previous);
+                expect(renderContainer.isConnected).toBe(true);
+            } finally {
+                controller.abort();
+                deferred.resolve({svg: '<svg id="cancelled"></svg>'});
+                await running;
+            }
+
+            expect(node.querySelector('svg')).toBe(previous);
+            expect(renderContainer.isConnected).toBe(false);
+            expect(mockRender.mock.calls[0][0]).not.toBe(mockRender.mock.calls[1][0]);
+        } finally {
+            clock.mockRestore();
         }
     });
 

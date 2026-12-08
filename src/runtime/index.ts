@@ -31,6 +31,7 @@ jsonp.push = function (...args) {
 };
 
 let processing = false;
+let nextRenderId = 0;
 
 function unqueue() {
     if (!processing) {
@@ -53,8 +54,7 @@ async function next(): Promise<void> {
                 for (const element of nodesList) {
                     if (signal?.aborted) return;
 
-                    resetZoom(element);
-                    const id = `mermaid-${Date.now()}`;
+                    const id = `mermaid-${Date.now()}-${nextRenderId++}`;
                     const content = decodeURIComponent(element.getAttribute('data-content') || '');
                     let dedentedContent = dedent(content);
 
@@ -63,14 +63,30 @@ async function next(): Promise<void> {
                     }
                     const text = dedentedContent.trimStart().replace(/<br\s*\/?>/gi, '<br/>');
 
-                    let svg: string, bindFunctions: ((element: Element) => void) | undefined;
+                    // Mermaid clears the container it receives before rendering. Keep the
+                    // displayed diagram in place while Mermaid measures the replacement.
+                    const renderContainer = element.ownerDocument.createElement('div');
+                    const width = element.clientWidth;
+                    renderContainer.setAttribute('aria-hidden', 'true');
+                    Object.assign(renderContainer.style, {
+                        position: 'fixed',
+                        top: '0',
+                        left: '0',
+                        visibility: 'hidden',
+                        pointerEvents: 'none',
+                        width: width ? `${width}px` : '100%',
+                    });
 
+                    let svg: string, bindFunctions: ((element: Element) => void) | undefined;
                     try {
-                        const result = await mermaid.render(id, text, element);
+                        element.ownerDocument.body.append(renderContainer);
+                        const result = await mermaid.render(id, text, renderContainer);
                         svg = result.svg;
                         bindFunctions = result.bindFunctions;
                     } catch {
                         continue;
+                    } finally {
+                        renderContainer.remove();
                     }
 
                     if (signal?.aborted) return;
