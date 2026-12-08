@@ -99,8 +99,8 @@ window.mermaidJsonp.push((mermaid) => {
 Pass an optional `AbortSignal` to `run({nodes, signal})` when the host owns a page or
 component lifetime. Aborting stops pending diagrams and releases the active diagram's
 keyboard and pointer controls. An in-flight Mermaid render can finish, but an aborted run
-discards its result without rejecting. A subsequent run can reuse the same elements with a new
-signal.
+discards its result without rejecting and leaves the previous diagram in place. A subsequent
+run can reuse the same elements with a new signal.
 
 ### Custom initialize options
 
