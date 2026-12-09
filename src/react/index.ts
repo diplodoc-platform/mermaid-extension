@@ -7,6 +7,13 @@ export type RuntimeOptions = {
     onError?: (error: unknown) => void;
 };
 
+type ReactRunOptions = RunOptions & {
+    signal?: AbortSignal;
+};
+
+// Every hook instance uses the same Mermaid configuration and DOM runtime.
+let renderQueue = Promise.resolve();
+
 function pick<
     O extends Hash,
     P extends string,
@@ -42,21 +49,37 @@ function omit<
     ) as R;
 }
 
-export function MermaidRuntime(props: InitConfig & RunOptions & RuntimeOptions) {
+export function MermaidRuntime(props: InitConfig & ReactRunOptions & RuntimeOptions) {
     const renderMermaid = useMermaid();
     const config = omit(props as Hash, [
         'querySelector',
         'nodes',
         'nonce',
+        'signal',
         'onError',
         'layoutLoaders',
     ]);
-    const options = pick(props as Hash, ['querySelector', 'nodes', 'nonce']);
+    const options = pick(props as RunOptions, ['querySelector', 'nodes', 'nonce']);
 
     useEffect(() => {
-        renderMermaid(config, options as Hash, props.layoutLoaders).catch(
+        const {signal} = props;
+        const controller = new AbortController();
+        const abortFromCaller = () => controller.abort(signal?.reason);
+
+        if (signal?.aborted) {
+            abortFromCaller();
+        } else {
+            signal?.addEventListener('abort', abortFromCaller, {once: true});
+        }
+
+        renderMermaid(config, {...options, signal: controller.signal}, props.layoutLoaders).catch(
             props.onError || (() => {}),
         );
+
+        return () => {
+            signal?.removeEventListener('abort', abortFromCaller);
+            controller.abort();
+        };
     });
 
     return null;
@@ -65,14 +88,25 @@ export function MermaidRuntime(props: InitConfig & RunOptions & RuntimeOptions) 
 export function useMermaid() {
     const [mermaid, setMermaid] = useState<Parameters<Callback>[0] | null>(null);
     const render = useCallback(
-        async (config: InitConfig, options?: RunOptions, layoutLoaders?: LayoutLoaders) => {
-            if (mermaid) {
+        async (config: InitConfig, options?: ReactRunOptions, layoutLoaders?: LayoutLoaders) => {
+            if (!mermaid) {
+                return;
+            }
+
+            const renderJob = renderQueue.then(() => {
+                if (options?.signal?.aborted) {
+                    return;
+                }
+
                 if (layoutLoaders) {
                     mermaid.registerLayoutLoaders(layoutLoaders);
                 }
                 mermaid.initialize(config);
                 return mermaid.run(options);
-            }
+            });
+            renderQueue = renderJob.catch(() => {});
+
+            return renderJob;
         },
         [mermaid],
     );
