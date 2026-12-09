@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.4](https://github.com/diplodoc-platform/mermaid-extension/compare/v2.2.3...v2.2.4) (2026-12-09)
+
+### Bug Fixes
+
+- **react:** serialize Mermaid renders ([6ae8f7d](https://github.com/diplodoc-platform/mermaid-extension/commit/6ae8f7da5b903ae55e62ed2ec02879b691c80951))
+
+<!-- prettier-ignore-start -->
+
 ## [2.2.3](https://github.com/diplodoc-platform/mermaid-extension/compare/v2.2.2...v2.2.3) (2026-08-20)
 
 
@@ -191,3 +199,5 @@
 * Fix zoom options type ([882222c](https://github.com/diplodoc-platform/mermaid-extension/commit/882222c4401208ba64bb9418d9e4cb52128c9289))
 * **infra:** engines, override react ([452a2c0](https://github.com/diplodoc-platform/mermaid-extension/commit/452a2c01f9529ae4836603362219fabb53368393))
 * Update core packages ([343fa45](https://github.com/diplodoc-platform/mermaid-extension/commit/343fa4593f2321c36f5f0c5acbfc2c4f45bbe9ae))
+
+<!-- prettier-ignore-end -->
