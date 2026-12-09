@@ -7,6 +7,9 @@ export type RuntimeOptions = {
     onError?: (error: unknown) => void;
 };
 
+// Every hook instance uses the same Mermaid configuration and DOM runtime.
+let renderQueue = Promise.resolve();
+
 export function MermaidRuntime(props: InitConfig & RunOptions & RuntimeOptions) {
     const renderMermaid = useMermaid();
     const {querySelector, nodes, nonce, signal, layoutLoaders, onError, ...config} = props;
@@ -40,13 +43,24 @@ export function useMermaid() {
     const [mermaid, setMermaid] = useState<Parameters<Callback>[0] | null>(null);
     const render = useCallback(
         async (config: InitConfig, options?: RunOptions, layoutLoaders?: LayoutLoaders) => {
-            if (mermaid) {
+            if (!mermaid) {
+                return;
+            }
+
+            const renderJob = renderQueue.then(() => {
+                if (options?.signal?.aborted) {
+                    return;
+                }
+
                 if (layoutLoaders) {
                     mermaid.registerLayoutLoaders(layoutLoaders);
                 }
                 mermaid.initialize(config);
                 return mermaid.run(options);
-            }
+            });
+            renderQueue = renderJob.catch(() => {});
+
+            return renderJob;
         },
         [mermaid],
     );
