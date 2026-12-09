@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.0.1](https://github.com/diplodoc-platform/mermaid-extension/compare/v3.0.0...v3.0.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **react:** serialize Mermaid renders ([20a03d3](https://github.com/diplodoc-platform/mermaid-extension/commit/20a03d346012a141b4c384623c97fa3178fa2035))
+* release Mermaid zoom when a diagram leaves the page ([007d25b](https://github.com/diplodoc-platform/mermaid-extension/commit/007d25b54698e11e327c48eaaae844a519602989))
+* **runtime:** keep the diagram when a replacement is aborted ([6437278](https://github.com/diplodoc-platform/mermaid-extension/commit/64372789742af6b0c64652018d52a0f70deb204e))
+* **runtime:** release zoom when replacing Mermaid diagrams ([b7340a2](https://github.com/diplodoc-platform/mermaid-extension/commit/b7340a216e5adc8f9919cd9cc68d4dd94caba7a0))
+
 ## [3.0.0](https://github.com/diplodoc-platform/mermaid-extension/compare/v2.2.3...v3.0.0) (2026-11-26)
 
 
